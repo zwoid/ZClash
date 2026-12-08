@@ -2,6 +2,9 @@
 
 Clash Royale bot + overlay for LDPlayer 14. Reads the live game state from memory (read-only), runs it through RoyaleSim + 12.67M policy models (RoyaleFish generalist/Minion Giant + my own delay-trained deck specialists), draws the planned play over the emulator, and can place cards automatically via mouse or ADB.
 
+> **Disclaimer:** third-party tools break Supercell's Terms of Service and can get your account banned.
+> Use at your own risk. I'm not responsible for any bans or other consequences.
+
 ## Install
 
 Download **[ZClash-Setup.exe](https://github.com/zwoid/ZClash/releases/latest/download/ZClash-Setup.exe)** and run it.
@@ -35,4 +38,4 @@ Then:
 
 Uses the [RoyaleFish](https://github.com/fabiospalla9-tech/RoyaleFish) architecture and generalist / Minion Giant checkpoints (Apache-2.0) along with RoyaleSim (MIT / Apache-2.0); the other delay-trained deck models (`Z-*-delay-r300.pt`) were trained separately. See `royale/rf/LICENSE` and `royale/rf/NOTICE`.
 
-Not affiliated with Supercell. No game files included. Personal project, offsets break on game updates and get fixed whenever I get around to it.
+Not affiliated with Supercell. No game files included. Offsets break on game updates and get fixed whenever I get around to it.

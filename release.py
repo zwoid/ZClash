@@ -14,14 +14,13 @@ OUT = ROOT / "dist" / "release"
 MANIFEST_PATH = OUT / "manifest.json"
 STAGE = ROOT / "dist" / "_stage"
 
-ABOUT = """ZClash - a sparring bot for friendly battles and the training camp on a private server.
+ABOUT = """ZClash - a sparring bot for friendly battles.
 
-It plays with the RoyaleFish model by fabiospalla9-tech (https://github.com/fabiospalla9-tech/RoyaleFish,
-Apache License 2.0) on the royalesim battle simulator (MIT and Apache-2.0).
+Built on RoyaleFish by fabiospalla9-tech (github.com/fabiospalla9-tech/RoyaleFish, Apache-2.0):
+the generalist and Minion Giant models are theirs, the delay-trained deck models (Z-*.pt) are ours.
+Battles are simulated with royalesim (MIT / Apache-2.0).
 
-The model's author asks that it is used offline only: against other models or against yourself. This app is
-made for that - you, or a friend who knows, on the other side. Do not use it against people who have not
-agreed to play a bot.
+Friendly battles only, with people who know it's a bot. Not for ladder: it breaks Supercell's ToS.
 """
 
 
