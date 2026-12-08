@@ -7,7 +7,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ZClashUI</AssemblyName>
     <RootNamespace>ZClashUI</RootNamespace>
+    <ApplicationIcon>zclash.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="zclash.ico" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="..\shared\UpdateCore.cs" Link="UpdateCore.cs" />
     <AssemblyMetadata Include="ZClashRepo" Value="$(ZClashRepo)" Condition="'$(ZClashRepo)' != ''" />
