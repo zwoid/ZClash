@@ -287,7 +287,7 @@ public static class UpdateCore
         {
             if (!m.Required || string.IsNullOrWhiteSpace(m.Url) || string.IsNullOrWhiteSpace(m.File)) continue;
             string dest = Path.Combine(modelsDir, m.File);
-            if (!File.Exists(dest) || (m.Size > 0 && new FileInfo(dest).Length != m.Size))
+            if (!ModelIsCurrent(dest, m))
             {
                 parts.Add($"model {m.Name}");
                 bytes += Math.Max(0, m.Size);
@@ -440,9 +440,10 @@ public static class UpdateCore
             var m = manifest.Models[key];
             if (string.IsNullOrWhiteSpace(m.Url) || string.IsNullOrWhiteSpace(m.File)) continue;
             string dest = Path.Combine(modelsDir, m.File);
-            if (!File.Exists(dest) || (m.Size > 0 && new FileInfo(dest).Length != m.Size))
+            if (!ModelIsCurrent(dest, m))
             {
-                await DownloadAndVerifyAsync(m.Url, m.Sha256, m.Size, dest, $"Downloading model: {m.Name}...", onProgress, ct);
+                string got = await DownloadAndVerifyAsync(m.Url, m.Sha256, m.Size, dest, $"Downloading model: {m.Name}...", onProgress, ct);
+                WriteModelHash(dest, got);
                 updated = true;
                 notes.Add($"model {key}");
             }
@@ -468,13 +469,45 @@ public static class UpdateCore
         if (!manifest.Models.TryGetValue(modelKey, out var m))
             throw new KeyNotFoundException($"Model '{modelKey}' not found in release manifest.");
         string dest = Path.Combine(ModelsDirOf(dataDir), m.File);
-        await DownloadAndVerifyAsync(m.Url, m.Sha256, m.Size, dest, $"Downloading {m.Name}...", onProgress, ct);
+        string got = await DownloadAndVerifyAsync(m.Url, m.Sha256, m.Size, dest, $"Downloading {m.Name}...", onProgress, ct);
+        WriteModelHash(dest, got);
         return dest;
     }
 
     public static void CleanupOldExe(string appDir)
     {
         try { TryDelete(Path.Combine(appDir, "ZClashUI.exe.old")); } catch { }
+    }
+
+    public static bool ModelIsCurrent(string dest, ModelAssetInfo m)
+    {
+        if (!File.Exists(dest)) return false;
+        if (string.IsNullOrWhiteSpace(m.Sha256))
+            return m.Size <= 0 || new FileInfo(dest).Length == m.Size;
+        string side = dest + ".sha256";
+        string have = "";
+        try
+        {
+            if (File.Exists(side) && File.GetLastWriteTimeUtc(side) >= File.GetLastWriteTimeUtc(dest))
+                have = File.ReadAllText(side).Trim();
+        }
+        catch { }
+        if (have.Length == 0)
+        {
+            try
+            {
+                using var fs = File.OpenRead(dest);
+                have = Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+                WriteModelHash(dest, have);
+            }
+            catch { return false; }
+        }
+        return SameHash(have, m.Sha256);
+    }
+
+    private static void WriteModelHash(string dest, string sha)
+    {
+        try { File.WriteAllText(dest + ".sha256", sha); } catch { }
     }
 
     private static bool SameHash(string a, string b) =>
