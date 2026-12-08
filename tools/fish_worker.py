@@ -239,9 +239,12 @@ def main():
                     hand =[names[c] for c in me["hand"]]
                     shown = labels + hand[len(labels):]
                     deck = list(dict.fromkeys(hand + list(req["blue"].get("deck_known") or [])))
+                    allowed = {}
+                    if ROCKET_GATE_ON and "Rocket" in hand[:4]:
+                        allowed[hand.index("Rocket")] = rocket_cells(state, b)
                     server.stdin.write(json.dumps({"state": state, "names": names, "team": position.BLUE_SIM,
                                                    "deck": deck, "forms": [int(forms.get(c, 0)) for c in deck],
-                                                   "history": history.rows}) + chr(10))
+                                                   "history": history.rows, "allowed": allowed}) + chr(10))
                     server.stdin.flush()
                     got = json.loads(server.stdout.readline() or "{}")
                     if got.get("error"):
@@ -417,6 +420,40 @@ def finishing_rocket(pos, b, req, ms):
     except Exception:
         pass
     return None
+
+
+ROCKET_GATE_ON = True
+ROCKET_MIN_ELIXIR = 15
+ROCKET_REACH = 2.0
+_TYPES = {}
+
+
+def rocket_cells(state, b):
+    import position
+    if "t" not in _TYPES:
+        _TYPES["t"] = json.loads(b.unit_types_json())
+    types, value = _TYPES["t"], position.sim_tables()["value"]
+    T, R = position.T, position.E.index("radius")
+    F = position.E.index("footprint")
+    towers, troops = [], []
+    for e in state.get("entities") or []:
+        if e[position.I_TEAM] != position.RED_SIM or (e[position.I_HP] or 0) <= 0:
+            continue
+        name = types[e[position.I_TYPE]] if 0 <= e[position.I_TYPE] < len(types) else ""
+        if name in ("PrincessTower", "KingTower"):
+            towers.append([v / T for v in e[F]])
+        elif e[position.I_KIND] in (0, 1) and e[position.I_MOUNT] < 0:
+            troops.append((e[position.I_X] / T, e[position.I_Y] / T, (e[R] or 0) / T, value.get(e[position.I_TYPE], 0.0)))
+    cells = []
+    for cy in range(32):
+        for cx in range(18):
+            x, y = cx + 0.5, cy + 0.5
+            if any(math.hypot(x - min(max(x, x0), x1), y - min(max(y, y0), y1)) <= ROCKET_REACH for x0, y0, x1, y1 in towers):
+                cells.append(cy * 18 + cx)
+                continue
+            if sum(v for ux, uy, ur, v in troops if math.hypot(x - ux, y - uy) <= ROCKET_REACH + ur) >= ROCKET_MIN_ELIXIR:
+                cells.append(cy * 18 + cx)
+    return cells
 
 
 SIEGE_ON = True

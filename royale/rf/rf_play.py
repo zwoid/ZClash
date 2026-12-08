@@ -199,8 +199,12 @@ class Fish:
         self.asked = self.waited = 0
 
     @torch.no_grad()
-    def choose(self, g, team):
+    def choose(self, g, team, allowed=None):
         E, G, H, M, ready, A, S, forced = encode(g, team)
+        for k, cells in (allowed or {}).items():
+            if 0 <= int(k) < 4 and not cells:
+                A[int(k)] = False
+        forced = forced and any(A)
         f = lambda a, ty: torch.as_tensor(a, device=self.dev).to(ty)[None]
         if len(E) == 0:
             E = np.zeros((1, ENT_W), np.float32)
@@ -228,6 +232,11 @@ class Fish:
         mask = self.own.clone()
         if S[c]:
             mask[:] = True
+        cells = (allowed or {}).get(c, (allowed or {}).get(str(c)))
+        if cells:
+            only = torch.zeros(576, dtype=torch.bool)
+            only[torch.tensor([int(x) for x in cells if 0 <= int(x) < 576], dtype=torch.long)] = True
+            mask &= only
         cl = (self.net.pos_logits(h, torch.tensor([c], device=self.dev)).float().cpu()[0] / T).masked_fill(~mask, -1e9)
         cell = int(torch.multinomial(torch.softmax(cl, -1), 1, generator=self.gen))
         return (c, cell % 18, cell // 18)

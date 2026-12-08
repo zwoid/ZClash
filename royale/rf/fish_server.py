@@ -30,7 +30,7 @@ def main():
             if not g.can_play(team):
                 ans = {"move": None, "asked": False}
             else:
-                move = fish.choose(g, team)
+                move = fish.choose(g, team, req.get("allowed"))
                 ans = {"move": list(move) if move else None, "asked": True}
         except Exception as e:
             ans = {"error": f"{type(e).__name__}: {e}"[:300]}
