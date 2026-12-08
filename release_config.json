@@ -1,0 +1,44 @@
+{
+  "github_repo": "zwoid/ZClash",
+  "runtime_tag": "runtime-v1",
+  "runtime_version": "py314-v1",
+  "runtime_asset": "runtime-py314-v1.zip",
+  "models_tag": "models-v1",
+  "models": {
+    "general": {
+      "name": "Generalist",
+      "file": "B-general-12m-424k.pt",
+      "required": true
+    },
+    "minion_giant": {
+      "name": "Minion Giant",
+      "file": "H-minion-giant-28-lightning-v3634.pt",
+      "required": false
+    },
+    "furnace_graveyard_delay": {
+      "name": "Furnace Graveyard (delay-trained)",
+      "file": "Z-furnace-graveyard-delay-r300.pt",
+      "required": false
+    },
+    "logbait_delay": {
+      "name": "Logbait (delay-trained)",
+      "file": "Z-logbait-delay-r300.pt",
+      "required": false
+    },
+    "giant_graveyard_delay": {
+      "name": "Giant Graveyard (delay-trained)",
+      "file": "Z-giant-graveyard-delay-r300.pt",
+      "required": false
+    },
+    "miner_balloon_delay": {
+      "name": "Miner Balloon (delay-trained)",
+      "file": "Z-miner-balloon-delay-r300.pt",
+      "required": false
+    },
+    "miner_rocket_delay": {
+      "name": "Miner Rocket (delay-trained)",
+      "file": "Z-miner-rocket-delay-r300.pt",
+      "required": false
+    }
+  }
+}

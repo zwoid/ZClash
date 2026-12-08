@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ZClash-Setup</AssemblyName>
+    <RootNamespace>ZClashSetup</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\shared\UpdateCore.cs" Link="UpdateCore.cs" />
+    <AssemblyMetadata Include="ZClashRepo" Value="$(ZClashRepo)" Condition="'$(ZClashRepo)' != ''" />
+  </ItemGroup>
+</Project>
