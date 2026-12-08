@@ -58,6 +58,14 @@ public sealed class UpdateOutcome
     public ReleaseManifest? Manifest { get; init; }
 }
 
+public sealed class UpdateCheckResult
+{
+    public ReleaseManifest Manifest { get; init; } = new();
+    public bool HasUpdate { get; init; }
+    public long DownloadBytes { get; init; }
+    public List<string> Parts { get; init; } = new();
+}
+
 public static class UpdateCore
 {
     public static string DefaultRepo =>
@@ -239,6 +247,60 @@ public static class UpdateCore
         {
             Directory.Move(sourceDir, targetDir);
         }
+    }
+
+    public static async Task<UpdateCheckResult> CheckUpdateAsync(
+        string dataDir, string manifestUrl, CancellationToken ct = default)
+    {
+        string appDir = AppDirOf(dataDir);
+        string modelsDir = ModelsDirOf(dataDir);
+        var manifest = await FetchManifestAsync(manifestUrl, ct);
+        var state = LoadState(appDir);
+        var parts = new List<string>();
+        long bytes = 0;
+
+        if (manifest.Runtime is { Url.Length: > 0 } rt)
+        {
+            if (!File.Exists(Path.Combine(appDir, "python", "python.exe")) || !SameHash(state.RuntimeSha256, rt.Sha256))
+            {
+                parts.Add($"runtime {rt.Version}");
+                bytes += Math.Max(0, rt.Size);
+            }
+        }
+        if (manifest.App is { Url.Length: > 0 } app)
+        {
+            if (!File.Exists(Path.Combine(appDir, "tools", "backend.py")) || !SameHash(state.AppSha256, app.Sha256))
+            {
+                parts.Add($"app v{app.Version}");
+                bytes += Math.Max(0, app.Size);
+            }
+        }
+        if (manifest.Ui is { Url.Length: > 0 } ui)
+        {
+            if (!File.Exists(Path.Combine(appDir, "ZClashUI.exe")) || !SameHash(state.UiSha256, ui.Sha256))
+            {
+                parts.Add($"UI v{ui.Version}");
+                bytes += Math.Max(0, ui.Size);
+            }
+        }
+        foreach (var (k, m) in manifest.Models)
+        {
+            if (!m.Required || string.IsNullOrWhiteSpace(m.Url) || string.IsNullOrWhiteSpace(m.File)) continue;
+            string dest = Path.Combine(modelsDir, m.File);
+            if (!File.Exists(dest) || (m.Size > 0 && new FileInfo(dest).Length != m.Size))
+            {
+                parts.Add($"model {m.Name}");
+                bytes += Math.Max(0, m.Size);
+            }
+        }
+
+        return new UpdateCheckResult
+        {
+            Manifest = manifest,
+            HasUpdate = parts.Count > 0,
+            DownloadBytes = bytes,
+            Parts = parts,
+        };
     }
 
     public static async Task<UpdateOutcome> SyncAsync(

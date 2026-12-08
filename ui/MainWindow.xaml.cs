@@ -123,6 +123,51 @@ public partial class MainWindow : Window
                 : (!string.IsNullOrWhiteSpace(state.ManifestUrl) ? state.ManifestUrl : UpdateCore.DefaultManifestUrl);
             try
             {
+                var check = await UpdateCore.CheckUpdateAsync(dataDir, url);
+                _manifest = check.Manifest;
+                if (!check.HasUpdate)
+                {
+                    _ = Dispatcher.BeginInvoke(() =>
+                    {
+                        AppendLog($"[update] Up to date (v{check.Manifest.Version})");
+                        TxtPlan.Text = "Waiting for battle...";
+                        TxtSimNote.Text = "model starting...";
+                        _modelsKey = "";
+                        BuildModelList();
+                        StartBackend();
+                    });
+                    return;
+                }
+
+                string sizeText = check.DownloadBytes > 0 ? $" ({UpdateCore.FormatBytes(check.DownloadBytes)})" : "";
+                string detail = string.Join(", ", check.Parts);
+                bool accept = await Dispatcher.InvokeAsync(() =>
+                {
+                    TxtPlan.Text = $"Update v{check.Manifest.Version} available";
+                    TxtSimNote.Text = detail + sizeText;
+                    var res = MessageBox.Show(
+                        this,
+                        $"ZClash v{check.Manifest.Version} is available.\n\nUpdates: {detail}{sizeText}\n\nDownload and install now? Click No to skip.",
+                        "ZClash Update Available",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Information);
+                    return res == MessageBoxResult.Yes;
+                });
+
+                if (!accept)
+                {
+                    _ = Dispatcher.BeginInvoke(() =>
+                    {
+                        AppendLog($"[update] skipped v{check.Manifest.Version}");
+                        TxtPlan.Text = "Waiting for battle...";
+                        TxtSimNote.Text = "model starting...";
+                        _modelsKey = "";
+                        BuildModelList();
+                        StartBackend();
+                    });
+                    return;
+                }
+
                 var outcome = await UpdateCore.SyncAsync(
                     dataDir, url, wantedModels: null, runningFromUiExe: true,
                     p => _ = Dispatcher.BeginInvoke(() =>
