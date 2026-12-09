@@ -256,7 +256,7 @@ public partial class MainWindow : Window
         SetTip(BtnCrmem, "Connect to the game", "Starts the memory helper and points it at Clash Royale on LDPlayer.");
         SetTip(BtnArm, "Arm / pause", "Starts paused. The key works anywhere, also while LDPlayer has focus. Change it under Auto place.");
         SetTip(RowDry, "Dry run", "Logs the plays and flashes them on the overlay without clicking anything.");
-        SetTip(RowRematch, "Auto rematch", "5 seconds after a battle ends, clicks the rematch spot, and again every 8 seconds (up to 8 times) while no new battle starts. Only while armed and not in dry run. Place the Rematch point in Calibration first. The slider below is the time left: it counts down while this is on and switches it off at zero. All the way left means no limit.");
+        SetTip(RowRematch, "Auto rematch", "5 seconds after a battle ends, it takes a screenshot. If the rematch button is on screen it clicks it, and again every 8 seconds (up to 8 times) while no new battle starts. If only the first recorded step (OK) is on screen, it plays the recorded steps, waiting for each to show, and again every 30 seconds (up to 3 times). It clicks nothing it cannot see; a rematch button marked without a picture is clicked as before. Only while armed and not in dry run. The slider below is the time left: it counts down while this is on and switches it off at zero. All the way left means no limit.");
         SetTip(ChkLogs, "Save logs", "Writes what the app does to files: every play, the board at each play, timings, anything it had to skip. Nothing is sent anywhere.");
         SetTip(BtnOpenLogs, "Open logs folder", "Opens the folder with the log files.");
 
@@ -294,7 +294,9 @@ public partial class MainWindow : Window
 
         SetTip(BtnCalibrate, "Open calibrator", "Towers and hand cards are always there. Ability buttons, the emote button, the emotes and the rematch button wait on the left until you drag them out.");
         SetTip(BtnMarkAbility, "Mark ability button", "With the hero or champion on the board: click this, then hold the pointer over its ability button for 3 seconds. F9 does the same at the pointer.");
-        SetTip(BtnMarkRematch, "Mark rematch button", "Click this, then hold the pointer over the game's rematch button for 3 seconds.");
+        SetTip(BtnMarkRematch, "Mark rematch button", "Click this, then hold the pointer over the game's rematch button for 3 seconds. A picture of the button is saved with it.");
+        if (FindName("BtnRecordRematch") is FrameworkElement recBtn)
+            SetTip(recBtn, "Record rematch steps", "On the end screen, press this, then click OK and everything up to sending the battle, about a second apart, and press Stop recording. Each click is saved with a picture of what was under it, and played back only when that picture is on screen. A new battle also stops the recording.");
     }
 
     private void RegisterSliders()
@@ -862,9 +864,13 @@ public partial class MainWindow : Window
             int emotes = sp.GetProperty("emotes").GetInt32(), abil = sp.GetProperty("abilities").GetInt32();
             bool eb = sp.GetProperty("emote_button").GetBoolean(), gl = sp.GetProperty("good_luck").GetBoolean(),
                  gg = sp.GetProperty("good_game").GetBoolean(), rm = sp.GetProperty("rematch").GetBoolean();
+            bool rmPic = sp.TryGetProperty("rematch_picture", out var rp) && rp.GetBoolean();
+            bool recording = sp.TryGetProperty("recording", out var rc) && rc.GetBoolean();
+            int rmSteps = sp.TryGetProperty("rematch_steps", out var rs) ? rs.GetInt32() : 0;
             static string P(bool on) => on ? "placed" : "not placed";
             TxtSpots.Text = $"Towers {sp.GetProperty("towers").GetInt32()} of 6  ·  Hand cards {sp.GetProperty("cards").GetInt32()} of 4  ·  Ability buttons {abil}\n"
-                          + $"Emote button {P(eb)}  ·  Good luck {P(gl)}  ·  Good game {P(gg)}  ·  Emotes {emotes}\nRematch button {P(rm)}";
+                          + $"Emote button {P(eb)}  ·  Good luck {P(gl)}  ·  Good game {P(gg)}  ·  Emotes {emotes}\n"
+                          + $"Rematch button {(rm && !rmPic ? "placed, no picture" : P(rm))}  ·  Rematch steps {(rmSteps > 0 ? rmSteps.ToString() : "none")}";
             var miss = new List<string>();
             if (!eb) miss.Add("the Emote button");
             if (ChkEmoteGl.IsChecked == true && !gl) miss.Add("the Good luck point");
@@ -875,6 +881,8 @@ public partial class MainWindow : Window
                 : $"Emote button and {emotes} emote{(emotes == 1 ? "" : "s")} placed. Change them in Calibration.";
             TxtEmoteSpots.Foreground = (Brush)Application.Current.Resources[miss.Count > 0 ? "WarnBrush" : "DimBrush"];
             BtnMarkRematch.Content = rm ? "Re-mark rematch button" : "Mark rematch button";
+            if (FindName("BtnRecordRematch") is Button rec)
+                rec.Content = recording ? "Stop recording" : (rmSteps > 0 ? "Re-record rematch steps" : "Record rematch steps");
             BtnMarkAbility.Content = abil > 0 ? "Re-mark ability button" : "Mark ability button";
         }
 
@@ -1029,6 +1037,7 @@ public partial class MainWindow : Window
     private void OnRate4(object s, RoutedEventArgs e) { if (_rate != 4) SendAction("toggle_rate"); }
     private void OnToggleRematch(object s, RoutedEventArgs e) => SendAction("toggle_rematch");
     private void OnMarkRematch(object s, RoutedEventArgs e) => SendAction("mark_rematch");
+    private void OnRecordRematch(object s, RoutedEventArgs e) => SendAction("record_rematch");
     private void OnToggleEmoteGl(object s, RoutedEventArgs e) => SendAction("toggle_emote_gl");
     private void OnToggleEmoteGg(object s, RoutedEventArgs e) => SendAction("toggle_emote_gg");
     private void OnToggleEmoteQuiet(object s, RoutedEventArgs e) => SendAction("toggle_emote_quiet_losing");

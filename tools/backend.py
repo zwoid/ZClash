@@ -402,7 +402,13 @@ class Backend:
             cur = not bool(self.cfg["auto_rematch"])
             self.update_settings({"auto_rematch": cur})
             self.log(f"[rematch] auto rematch {'ON' if cur else 'OFF'}"
-                     + ("" if not cur or self.placer.rematch_spot else " - mark the button first (Mark rematch)"))
+                     + ("" if not cur or self.placer.rematch_spot or self.placer.rematch_steps
+                        else " - mark the button or record the steps first"))
+        elif action == "record_rematch":
+            if self.placer._rec:
+                self.placer.stop_recording()
+            else:
+                self.placer.start_recording()
         elif action == "mark_rematch":
             self.log("[rematch] put the pointer on the game's rematch button: marking in 3 seconds...")
 
@@ -593,7 +599,8 @@ class Backend:
                       "abilities": len((self.placer.layout or {}).get("abilities") or []),
                       "emote_button": bool(self.placer.emote.get("button")), "good_luck": bool(self.placer.emote.get("good_luck")),
                       "good_game": bool(self.placer.emote.get("good_game")), "emotes": len(self.placer.emote.get("emotes") or []),
-                      "rematch": bool(self.placer.rematch_spot)},
+                      "rematch": bool(self.placer.rematch_spot), "rematch_picture": self.placer.rematch_patch is not None,
+                      "rematch_steps": len(self.placer.rematch_steps), "recording": bool(self.placer._rec)},
             "telemetry": tel,
             "logs": new_logs,
             "log_seq": log_seq,

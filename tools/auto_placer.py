@@ -38,9 +38,13 @@ ABILITY_LOCK_S = 0.5
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths
+import rematch_vision as vision
 PLAY_LOG = paths.LOGS / "plays.jsonl"
 REMATCH_FILE = paths.DATA / "rematch_spot.json"
 REMATCH_RETRY_S, REMATCH_RETRIES = 8.0, 8
+REMATCH_STEPS_FILE = paths.DATA / "rematch_steps.json"
+INVITE_RETRY_S, INVITE_RETRIES = 30.0, 3
+STEP_WAIT_S = 10.0
 EMOTE_FILE = paths.DATA / "emote_spots.json"
 
 
@@ -128,7 +132,7 @@ class AdbInput:
         w = h = None
         try:
             r = subprocess.run([self.adb, "-s", self.serial, "shell", "wm", "size"],
-                               capture_output=True, text=True, timeout=6)
+                               capture_output=True, text=True, timeout=6, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if r.returncode == 0:
                 override = re.search(r"Override size:\s*(\d+)x(\d+)", r.stdout)
                 physical = re.search(r"Physical size:\s*(\d+)x(\d+)", r.stdout)
@@ -140,7 +144,7 @@ class AdbInput:
         if w is None or h is None or w > h:
             try:
                 raw = subprocess.run([self.adb, "-s", self.serial, "exec-out", "screencap"],
-                                     capture_output=True, timeout=10).stdout
+                                     capture_output=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
                 if len(raw) >= 8:
                     sw, sh = struct.unpack_from("<II", raw, 0)
                     if 200 <= sw <= 4096 and 200 <= sh <= 4096:
@@ -214,7 +218,7 @@ class AdbInput:
             except Exception:
                 self._close_shell()
                 subprocess.run([self.adb, "-s", self.serial, "shell", cmd],
-                               capture_output=True, timeout=timeout, check=True)
+                               capture_output=True, timeout=timeout, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     def place(self, cfx, cfy, tfx, tfy):
         x1, y1 = self.to_pixels(cfx, cfy)
@@ -369,6 +373,8 @@ class AutoPlacer:
         except Exception:
             pass
         self._rm = {"ms": None, "adv": 0.0, "seen": False, "end": None}
+        self.rematch_patch, self.rematch_steps = None, []
+        self._rec, self._rm_busy, self._rm_stop = None, False, threading.Event()
         self.idle_taps_per_min, self.emotes_per_min = 0.0, 0.0
         self.emote = {"button": None, "emotes": []}
         self.emote_gl = self.emote_gg = False
@@ -562,22 +568,101 @@ class AutoPlacer:
         except Exception as e:
             self.on_log(f"[auto] could not mark the ability button: {e}")
 
+    def _adb(self):
+        return getattr(self.backend, "adb", None) or crscan.ADB, getattr(self.backend, "serial", None) or crscan.SERIAL
+
+    def _pointer_spot(self):
+        rect = overlay.render_rect()
+        if not rect:
+            return None
+        pt = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+        l, t, r, b = rect
+        fx, fy = (pt.x - l) / max(1, r - l), (pt.y - t) / max(1, b - t)
+        return (fx, fy) if 0.0 <= fx <= 1.0 and 0.0 <= fy <= 1.0 else None
+
     def mark_rematch_spot(self):
         try:
-            rect = overlay.render_rect()
-            if not rect:
+            if not overlay.render_rect():
                 raise RuntimeError("emulator window not visible")
-            pt = wintypes.POINT()
-            ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
-            l, t, r, b = rect
-            fx, fy = (pt.x - l) / max(1, r - l), (pt.y - t) / max(1, b - t)
-            if not (0.0 <= fx <= 1.0 and 0.0 <= fy <= 1.0):
+            spot = self._pointer_spot()
+            if spot is None:
                 raise RuntimeError("the pointer is not over the game")
+            fx, fy = spot
             self.rematch_spot = [round(fx, 4), round(fy, 4)]
-            REMATCH_FILE.write_text(json.dumps({"spot": self.rematch_spot}), encoding="utf-8")
-            self.on_log(f"[rematch] button marked at ({fx:.3f}, {fy:.3f})")
+            data = {"spot": self.rematch_spot}
+            img = vision.grab(*self._adb())
+            if img is not None:
+                data["patch"] = vision.pack(vision.cut(img, fx, fy))
+            self.rematch_patch = vision.unpack(data.get("patch"))
+            REMATCH_FILE.write_text(json.dumps(data), encoding="utf-8")
+            self.on_log(f"[rematch] button marked at ({fx:.3f}, {fy:.3f})"
+                        + (" with its picture" if img is not None else " (no screenshot over adb: it will be clicked without looking)"))
         except Exception as e:
             self.on_log(f"[rematch] could not mark the button: {e}")
+
+    def start_recording(self):
+        if self._rec:
+            return
+        rec = {"stop": threading.Event(), "steps": [], "frames": [], "last": time.monotonic(), "size": None}
+        self._rec = rec
+        threading.Thread(target=self._record_frames, args=(rec,), daemon=True).start()
+        threading.Thread(target=self._record_clicks, args=(rec,), daemon=True).start()
+        self.on_log("[rematch] recording: from the end screen, click OK and everything up to sending the battle, "
+                    "about a second apart, then press Stop recording")
+
+    def stop_recording(self, why=""):
+        rec = self._rec
+        if not rec:
+            return
+        self._rec = None
+        rec["stop"].set()
+        steps = rec["steps"]
+        if not steps:
+            self.on_log("[rematch] recording stopped" + (f" ({why})" if why else "") + ": no clicks, the old steps are kept")
+            return
+        data = {"size": rec["size"], "steps": [{"spot": s["spot"], "patch": vision.pack(s["cells"])} for s in steps]}
+        REMATCH_STEPS_FILE.write_text(json.dumps(data), encoding="utf-8")
+        self.rematch_steps = [{"spot": d["spot"], "cells": vision.unpack(d["patch"])} for d in data["steps"]]
+        self.on_log(f"[rematch] recording stopped{f' ({why})' if why else ''}: {len(steps)} step{'s' if len(steps) != 1 else ''} saved")
+
+    def _record_frames(self, rec):
+        adb = self._adb()
+        while not rec["stop"].is_set():
+            t = time.monotonic()
+            img = vision.grab(*adb)
+            if img is None:
+                time.sleep(0.5)
+                continue
+            rec["size"] = [int(img.shape[1]), int(img.shape[0])]
+            rec["frames"] = (rec["frames"] + [(t, img)])[-8:]
+
+    def _record_clicks(self, rec):
+        user32 = ctypes.windll.user32
+        prev = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
+        while not rec["stop"].is_set():
+            down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)
+            if down and not prev:
+                t = time.monotonic()
+                spot = self._pointer_spot()
+                if spot:
+                    after = rec["steps"][-1]["t"] + 0.3 if rec["steps"] else 0.0
+                    frame = next((img for ft, img in reversed(rec["frames"]) if after <= ft < t - 0.05), None)
+                    if frame is None:
+                        n = len(rec["steps"]) + 1
+                        rec["steps"] = []
+                        self.stop_recording()
+                        self.on_log(f"[rematch] step {n} came before a screenshot of that screen was ready (wait about a "
+                                    "second between clicks): nothing saved, record again")
+                        return
+                    rec["steps"].append({"spot": [round(spot[0], 4), round(spot[1], 4)], "cells": vision.cut(frame, *spot), "t": t})
+                    rec["last"] = t
+                    self.on_log(f"[rematch] step {len(rec['steps'])} recorded at ({spot[0]:.3f}, {spot[1]:.3f})")
+            prev = down
+            if time.monotonic() - rec["last"] > 120:
+                self.stop_recording("2 minutes without a click")
+                return
+            time.sleep(0.015)
 
     def reload_spots(self):
         emo = {"button": None, "emotes": [], "good_luck": None, "good_game": None}
@@ -587,7 +672,15 @@ class AutoPlacer:
             pass
         self.emote = emo
         try:
-            self.rematch_spot = json.loads(REMATCH_FILE.read_text(encoding="utf-8")).get("spot")
+            data = json.loads(REMATCH_FILE.read_text(encoding="utf-8"))
+            self.rematch_spot = data.get("spot")
+            self.rematch_patch = vision.unpack(data.get("patch")) if data.get("spot") else None
+        except Exception:
+            pass
+        try:
+            steps = json.loads(REMATCH_STEPS_FILE.read_text(encoding="utf-8")).get("steps") or []
+            self.rematch_steps = [{"spot": s["spot"], "cells": vision.unpack(s["patch"])} for s in steps
+                                  if s.get("spot") and vision.unpack(s.get("patch")) is not None]
         except Exception:
             pass
 
@@ -692,20 +785,23 @@ class AutoPlacer:
             rm["end"] = None
             if ms < 10000:
                 rm["clicked"] = False
+                self._rm_stop.set()
+                if self._rec:
+                    self.stop_recording("a battle started")
             elif not rm.get("clicked"):
                 rm["seen"] = True
             return
         if not rm["seen"]:
-            if (rm.get("clicked") and self.auto_rematch and not paused and not dry_run and self.rematch_spot
-                    and rm.get("tries", 0) < REMATCH_RETRIES and now - rm.get("click_t", now) >= REMATCH_RETRY_S):
-                rm["tries"] = rm.get("tries", 0) + 1; rm["click_t"] = now
-                try:
-                    how = backend.press(clamp01(self.rematch_spot[0]), clamp01(self.rematch_spot[1]))
-                    self.on_log(f"[rematch] no new battle yet, clicked rematch again ({rm['tries']}/{REMATCH_RETRIES}) | {how}")
-                except Exception as e:
-                    self.on_log(f"[rematch] click failed: {e}")
-                if rm["tries"] == REMATCH_RETRIES:
-                    self.on_log("[rematch] still no battle after the last retry: giving up until the next battle")
+            invite = rm.get("how") == "steps"
+            wait, limit = (INVITE_RETRY_S, INVITE_RETRIES) if invite else (REMATCH_RETRY_S, REMATCH_RETRIES)
+            if (rm.get("clicked") and self.auto_rematch and not paused and not dry_run and not self._rm_busy
+                    and (self.rematch_spot or self.rematch_steps) and rm.get("tries", 0) < limit
+                    and now - rm.get("click_t", now) >= wait):
+                rm["tries"] = rm.get("tries", 0) + 1
+                rm["click_t"] = now
+                self._rematch_go(backend, f"no new battle yet ({rm['tries']}/{limit})")
+                if rm["tries"] == limit:
+                    self.on_log("[rematch] last retry: giving up after it until the next battle")
             return
         if rm["end"] is None:
             rm["end"] = now
@@ -716,17 +812,86 @@ class AutoPlacer:
         rm["seen"], rm["end"] = False, None
         if not self.auto_rematch or paused or dry_run:
             return
-        if not self.rematch_spot:
-            self.on_log("[rematch] battle over, but the rematch button is not marked yet")
+        if not self.rematch_spot and not self.rematch_steps:
+            self.on_log("[rematch] battle over, but neither the rematch button nor the steps are set up yet")
             return
+        rm["click_t"], rm["tries"], rm["clicked"], rm["how"] = now, 0, True, None
+        self._rematch_go(backend, "battle over")
+
+    def _rematch_go(self, backend, why):
+        if self._rm_busy:
+            return
+        self._rm_busy = True
+        self._rm_stop.clear()
+        threading.Thread(target=self._rematch_run, args=(backend, why), daemon=True).start()
+
+    def _rematch_click(self, backend, spot):
+        return backend.press(clamp01(spot[0]), clamp01(spot[1]))
+
+    def _rematch_run(self, backend, why):
+        rm = self._rm
         try:
-            how = backend.press(clamp01(self.rematch_spot[0]), clamp01(self.rematch_spot[1]))
-            rm["click_t"], rm["tries"] = now, 0
-            rm["clicked"] = True
-            self.on_log(
-                f"[rematch] battle over, clicked rematch | {how}")
+            spot, patch, steps = self.rematch_spot, self.rematch_patch, list(self.rematch_steps)
+            if patch is None and not steps:
+                rm["how"] = "blind"
+                self.on_log(f"[rematch] {why}, clicked rematch | {self._rematch_click(backend, spot)}")
+                return
+            img = vision.grab(*self._adb())
+            if img is None:
+                if spot:
+                    rm["how"] = "blind"
+                    self.on_log(f"[rematch] {why}: no screenshot over adb, clicked the rematch spot without looking | "
+                                f"{self._rematch_click(backend, spot)}")
+                else:
+                    self.on_log(f"[rematch] {why}: no screenshot over adb, nothing clicked")
+                return
+            s_r = vision.score(img, spot, patch) if spot and patch is not None else None
+            if s_r is not None and s_r >= vision.SEEN:
+                rm["how"] = "rematch"
+                self.on_log(f"[rematch] {why}: rematch button on screen ({s_r:.2f}), clicked | {self._rematch_click(backend, spot)}")
+                return
+            s_0 = vision.score(img, steps[0]["spot"], steps[0]["cells"]) if steps else None
+            if s_0 is not None and s_0 >= vision.SEEN:
+                rm["how"] = "steps"
+                self._run_steps(backend, steps, img, why, s_0)
+                return
+            if spot and patch is None:
+                rm["how"] = "blind"
+                self.on_log(f"[rematch] {why}: first step not on screen ({s_0:.2f}), clicked the rematch spot | "
+                            f"{self._rematch_click(backend, spot)}")
+                return
+            f = lambda s: "not set up" if s is None else f"{s:.2f}"
+            self.on_log(f"[rematch] {why}: neither the rematch button ({f(s_r)}) nor step 1 ({f(s_0)}) is on screen, nothing clicked")
         except Exception as e:
-            self.on_log(f"[rematch] click failed: {e}")
+            self.on_log(f"[rematch] {why}: failed: {e}")
+        finally:
+            self._rm_busy = False
+
+    def _run_steps(self, backend, steps, img, why, first):
+        n = len(steps)
+        self.on_log(f"[rematch] {why}: step 1 of {n} on screen ({first:.2f}), playing the recorded steps")
+        adb = self._adb()
+        for i, step in enumerate(steps):
+            deadline, best = time.monotonic() + STEP_WAIT_S, -1.0
+            while True:
+                if self._rm_stop.is_set() or not self.auto_rematch or self.paused or self.dry_run:
+                    self.on_log(f"[rematch] steps stopped before step {i + 1} of {n}")
+                    return
+                if img is None:
+                    img = vision.grab(*adb)
+                sc = vision.score(img, step["spot"], step["cells"]) if img is not None else -1.0
+                img = None
+                best = max(best, sc)
+                if sc >= vision.SEEN:
+                    how = self._rematch_click(backend, step["spot"])
+                    self.on_log(f"[rematch] step {i + 1} of {n} on screen ({sc:.2f}), clicked | {how}")
+                    time.sleep(0.8)
+                    break
+                if time.monotonic() > deadline:
+                    self.on_log(f"[rematch] step {i + 1} of {n} did not show within {STEP_WAIT_S:.0f} s (best {best:.2f}): stopped there")
+                    return
+                time.sleep(0.3)
+        self.on_log("[rematch] all steps clicked, waiting for the battle")
 
     def _reset_match(self):
         self._pending = None

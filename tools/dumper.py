@@ -464,7 +464,7 @@ class Out:
 def game_version():
     r = subprocess.run([replayctl.ADB, "-s", replayctl.SERIAL, "shell",
                         "dumpsys package com.supercell.clashroyale | grep versionName"],
-                       capture_output=True, text=True, timeout=30)
+                       capture_output=True, text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.stdout.strip().replace("versionName=", "") or None
 
 

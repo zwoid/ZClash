@@ -290,6 +290,9 @@ def calibrate(name, test=None):
         emo_out = {"button": one("button"), "good_luck": one("good_luck"), "good_game": one("good_game"),
                    "emotes": [f(p) for p in on("emote") if isinstance(p["key"][1], int)]}
         rem_out = {"spot": f(on("rematch")[0]) if on("rematch") else None}
+        if rem_out["spot"] and rem.get("patch") and rem.get("spot") and \
+                max(abs(a - b) for a, b in zip(rem_out["spot"], rem["spot"])) < 0.002:
+            rem_out["patch"] = rem["patch"]
         lf, ef, rf = (LAYOUTS, EMOTE_FILE, REMATCH_FILE) if not test else [Path(test) / n for n in ("layouts.json", "emote.json", "rematch.json")]
         layouts = load_layouts() if not test else {}
         layouts[name] = lay_out

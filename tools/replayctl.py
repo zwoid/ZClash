@@ -19,18 +19,18 @@ REWIND_BTN = (233, 1150)
 
 
 def screencap():
-    raw = subprocess.run([ADB, "-s", SERIAL, "exec-out", "screencap"], capture_output=True, timeout=20).stdout
+    raw = subprocess.run([ADB, "-s", SERIAL, "exec-out", "screencap"], capture_output=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     w, h = struct.unpack_from("<II", raw, 0)
     body = w * h * 4
     return Image.frombuffer("RGBA", (w, h), raw[len(raw) - body:], "raw", "RGBA", 0, 1).convert("RGB")
 
 
 def shell(cmd):
-    subprocess.run([ADB, "-s", SERIAL, "shell", cmd], timeout=30)
+    subprocess.run([ADB, "-s", SERIAL, "shell", cmd], timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def tap(xy):
-    subprocess.run([ADB, "-s", SERIAL, "shell", "input", "tap", str(xy[0]), str(xy[1])], timeout=20)
+    subprocess.run([ADB, "-s", SERIAL, "shell", "input", "tap", str(xy[0]), str(xy[1])], timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def avg(im, xy, r=6):

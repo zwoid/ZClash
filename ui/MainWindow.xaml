@@ -420,9 +420,10 @@
             <TextBlock Text="QUICK MARK" Style="{StaticResource GroupTitle}"/>
             <StackPanel Orientation="Horizontal">
               <Button x:Name="BtnMarkRematch" Content="Mark rematch button" Style="{StaticResource DarkBtn}" Margin="0,0,8,0" Click="OnMarkRematch"/>
-              <Button x:Name="BtnMarkAbility" Content="Mark ability button" Style="{StaticResource DarkBtn}" Click="OnMarkAbility"/>
+              <Button x:Name="BtnMarkAbility" Content="Mark ability button" Style="{StaticResource DarkBtn}" Margin="0,0,8,0" Click="OnMarkAbility"/>
+              <Button x:Name="BtnRecordRematch" Content="Record rematch steps" Style="{StaticResource DarkBtn}" Click="OnRecordRematch"/>
             </StackPanel>
-            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Click one, then hold the pointer over that button in the game for 3 seconds."/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Mark: click one, then hold the pointer over that button in the game for 3 seconds. Record: on the end screen, press it, click OK and everything up to sending the battle, about a second apart, then press Stop."/>
           </StackPanel>
         </ScrollViewer>
 
