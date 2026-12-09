@@ -43,7 +43,7 @@ def nearest(states, ms):
     return min(states, key=lambda s: abs(s["battle_ms"] - ms))
 
 
-TABLE = os.environ.get("CLSH_TABLE", "nov")
+TABLE = os.environ.get("ZCLASH_TABLE", "nov")
 OVERRIDES = None if TABLE == "default" else {
     "cards.CARD_TABLE": json.dumps("client160635007_20261103"),
     "placement.SPELL_AS_DEPLOY_NO_DEPLOY_CELLS": json.dumps("client16635_can_place_on_buildings")}

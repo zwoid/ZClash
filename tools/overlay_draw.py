@@ -466,7 +466,7 @@ def unit(h):
 user32, gdi32, kernel32 = ctypes.windll.user32, ctypes.windll.gdi32, ctypes.windll.kernel32
 WS_POPUP = 0x80000000
 EX_LAYERED, EX_TRANSPARENT, EX_TOPMOST, EX_TOOLWINDOW, EX_NOACTIVATE = 0x80000, 0x20, 0x8, 0x80, 0x08000000
-CLASS_NAME = "ClshOverlayLayer"
+CLASS_NAME = "ZClashOverlayLayer"
 
 
 class _WNDCLASS(ctypes.Structure):
@@ -536,7 +536,7 @@ class Layer:
             _registered.append(cls)
         self.rect = tuple(rect)
         self.hwnd = user32.CreateWindowExW(
-            EX_LAYERED | EX_TRANSPARENT | EX_TOPMOST | EX_TOOLWINDOW | EX_NOACTIVATE, CLASS_NAME, "clsh overlay",
+            EX_LAYERED | EX_TRANSPARENT | EX_TOPMOST | EX_TOOLWINDOW | EX_NOACTIVATE, CLASS_NAME, "ZClash overlay",
             WS_POPUP, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], None, None, hinst, None)
         if not self.hwnd:
             raise OSError(f"could not create the overlay window (error {ctypes.get_last_error()})")

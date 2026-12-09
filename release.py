@@ -74,7 +74,7 @@ def build_runtime(cfg: dict, python_dir: Path, base_url: str | None) -> dict:
     if not (python_dir / "python.exe").exists():
         raise SystemExit(
             f"Python runtime folder not found at {python_dir}.\n"
-            f"Pass --python-dir <path-to-python_cpu> (e.g. D:\\clsh_lean\\python_cpu) or place python_cpu/ here."
+            f"Pass --python-dir <path-to-python_cpu> or place python_cpu/ here."
         )
     asset = cfg["runtime_asset"]
     out_zip = OUT / asset
