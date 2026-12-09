@@ -203,6 +203,7 @@ public partial class MainWindow
     partial void StateApplied(JsonElement msg)
     {
         TrimPlayLines(msg);
+        PhoneState(msg);
         if (!msg.TryGetProperty("settings", out var st)) return;
         SyncRematchLimit(st);
         if (st.TryGetProperty("overlay_style", out var os) && os.GetString() is { } style && style != _ovStyle && OvStyles.Any(x => x.key == style))
@@ -262,7 +263,10 @@ public partial class MainWindow
         bool on = NavSettings.IsChecked == true;
         PageSettings.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (on) PageShown(PageSettings);
+        bool phone = NavPhone.IsChecked == true;
+        PagePhone.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
+        if (phone) PageShown(PagePhone);
     }
 
-    partial void ShotNavs(List<RadioButton> navs) => navs.Add(NavSettings);
+    partial void ShotNavs(List<RadioButton> navs) { navs.Add(NavPhone); navs.Add(NavSettings); }
 }

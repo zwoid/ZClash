@@ -26,7 +26,7 @@
 
       <Border Grid.Column="0" Background="{DynamicResource SideBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Padding="12,0,12,14">
         <DockPanel LastChildFill="False">
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,34">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,24,0,26">
             <Path Data="M36,82 L31,44 49,60 60,38 71,60 89,44 84,82 Z" Stretch="Uniform" Width="34" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="4.2" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,12,2"/>
             <TextBlock Text="ZClash" FontSize="29" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </StackPanel>
@@ -38,6 +38,7 @@
           <RadioButton x:Name="NavTaps" Style="{StaticResource NavBtn}" GroupName="nav" Tag="&#xE815;" Content="Card taps" Checked="OnNav"/>
           <RadioButton x:Name="NavOverlay" Style="{StaticResource NavBtn}" GroupName="nav" Tag="&#xE81E;" Content="Overlay" Checked="OnNav"/>
           <RadioButton x:Name="NavCalib" Style="{StaticResource NavBtn}" GroupName="nav" Tag="&#xE707;" Content="Calibration" Checked="OnNav"/>
+          <RadioButton x:Name="NavPhone" Style="{StaticResource NavBtn}" GroupName="nav" Tag="&#xE8EA;" Content="Phone" Checked="OnNav"/>
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavBtn}" GroupName="nav" Tag="&#xE713;" Content="Settings" Checked="OnNav"/>
           </StackPanel>
           <StackPanel DockPanel.Dock="Bottom" Margin="12,0,6,4">
@@ -440,6 +441,43 @@
             <TextBlock Text="THEME" Style="{StaticResource GroupTitle}"/>
             <WrapPanel x:Name="ThemeBtns" Margin="0,4,0,0"/>
             <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="Size and theme are remembered for this window only."/>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="PagePhone" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,16,20,16">
+            <TextBlock Text="Phone" Style="{StaticResource SectionTitle}"/>
+            <DockPanel Margin="0,6" Background="Transparent" LastChildFill="False">
+              <TextBlock Text="Remote play from phone" Style="{StaticResource RowLabel}"/>
+              <CheckBox x:Name="ChkPhone" Style="{StaticResource Switch}" DockPanel.Dock="Right" Click="OnPhoneToggle"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Watch the game and tap in it from the phone's browser, and change the app's settings there."/>
+            <TextBlock Text="CONNECT" Style="{StaticResource GroupTitle}"/>
+            <DockPanel Margin="0,4" LastChildFill="True">
+              <TextBlock Text="Address" Style="{StaticResource RowLabel}" Width="150"/>
+              <Button Content="Copy" Style="{StaticResource DarkBtn}" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnPhoneCopyUrl"/>
+              <TextBox x:Name="TbPhoneUrl" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Text="Switch the phone page on first."/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="It answers over Tailscale only, never over Wi-Fi. Tailscale is a separate free app: install it on the PC and the phone and sign in to both with the same account. ZClash needs nothing else."/>
+            <TextBlock Text="PICTURE" Style="{StaticResource GroupTitle}"/>
+            <Grid Margin="0,4" Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Size" Style="{StaticResource RowLabel}"/>
+              <Slider x:Name="SlPhoneSize" Grid.Column="1" Tag="size" Minimum="480" Maximum="1600" TickFrequency="40" IsSnapToTickEnabled="True" Value="1000" ValueChanged="OnPhoneSlider"/>
+              <TextBlock x:Name="TxtPhoneSize" Grid.Column="2" Text="1000 px" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid Margin="0,4" Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Quality" Style="{StaticResource RowLabel}"/>
+              <Slider x:Name="SlPhoneQuality" Grid.Column="1" Tag="quality" Minimum="30" Maximum="90" TickFrequency="1" IsSnapToTickEnabled="True" Value="66" ValueChanged="OnPhoneSlider"/>
+              <TextBlock x:Name="TxtPhoneQuality" Grid.Column="2" Text="66" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid Margin="0,4" Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Frames per second" Style="{StaticResource RowLabel}"/>
+              <Slider x:Name="SlPhoneFps" Grid.Column="1" Tag="fps" Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" Value="8" ValueChanged="OnPhoneSlider"/>
+              <TextBlock x:Name="TxtPhoneFps" Grid.Column="2" Text="8 / s" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="The phone always gets this picture. More frames a second take more of the CPU while the bot plays."/>
           </StackPanel>
         </ScrollViewer>
 

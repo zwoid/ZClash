@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101218">
+<title>ZClash</title>
+<style>
+  :root { --bg:#0b0d12; --panel:#141821; --line:#252b38; --text:#e8ebf2; --dim:#8b93a6; --ok:#40e080; --bad:#ff6b7a; --warn:#ffc857; --acc:#7c8cff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding:10px 10px calc(20px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .row + .row { margin-top:10px; }
+  .grow { flex:1; min-width:0; }
+  .dim { color:var(--dim); }
+  .small { font-size:13px; }
+  button, select { font:inherit; color:var(--text); background:#1c2230; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  button { cursor:pointer; touch-action:manipulation; }
+  button:active { background:#273044; }
+  button.on { background:#1d3a2b; border-color:#2f7a52; color:#bff5d6; }
+  button.danger { border-color:#6b2f3a; color:#ffb3bd; }
+  button.wide { width:100%; }
+  select { width:100%; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); color:var(--dim); }
+  .pill.ok { color:#bff5d6; border-color:#2f7a52; background:#14271d; }
+  .pill.no { color:#ffb3bd; border-color:#6b2f3a; background:#2a161a; }
+  #armBtn { min-width:104px; font-weight:600; }
+  #status { height:2.7em; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+  .card { position:relative; }
+  #lost { position:absolute; right:12px; top:-9px; background:var(--panel); padding:0 6px; border-radius:6px; }
+  #screenWrap { position:relative; background:#000; border-radius:10px; overflow:hidden; touch-action:none; user-select:none; }
+  #screen { display:block; width:100%; height:auto; min-height:120px; -webkit-user-drag:none; pointer-events:none; }
+  #screenWrap.touch { outline:2px solid var(--acc); }
+  #screenNote { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; color:var(--dim); }
+  .dot { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; border:2px solid #fff; background:rgba(124,140,255,.45); pointer-events:none; animation:pop .5s ease-out forwards; }
+  @keyframes pop { to { transform:scale(1.9); opacity:0; } }
+  .btns { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px; }
+  .btns button { padding:9px 4px; font-size:13px; }
+  .hand { display:flex; gap:6px; flex-wrap:wrap; }
+  .hand span { background:#1c2230; border:1px solid var(--line); border-radius:8px; padding:2px 8px; font-size:13px; }
+  .hand span.next { opacity:.6; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  details { border-top:1px solid var(--line); margin-top:12px; padding-top:10px; }
+  summary { cursor:pointer; font-weight:600; list-style:none; display:flex; align-items:center; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:'+'; margin-left:auto; color:var(--dim); font-size:18px; }
+  details[open] summary::after { content:'\2212'; }
+  details .row { margin-top:10px; }
+  .seg { display:flex; gap:6px; }
+  .seg button { padding:8px 12px; }
+  #log { font:12px/1.45 ui-monospace, Consolas, monospace; color:#c4cada; max-height:220px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+  h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:0 0 8px; font-weight:600; }
+  .hide { display:none !important; }
+  #lost { color:var(--warn); }
+</style>
+</head>
+<body>
+
+<div id="app" class="hide">
+  <div class="card">
+    <div class="row">
+      <div class="grow">
+        <div class="pills" id="pills"></div>
+        <div class="small dim" id="status" style="margin-top:6px"></div>
+        <div class="small hide" id="lost">No answer from the PC app...</div>
+      </div>
+      <button id="armBtn"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="screenWrap">
+      <img id="screen" alt="">
+      <div id="screenNote">Picture is off</div>
+    </div>
+    <div class="btns">
+      <button id="picBtn">Picture</button>
+      <button id="touchBtn">Touch</button>
+      <button id="backBtn">Back</button>
+      <button id="restartBtn" class="danger">Restart game</button>
+    </div>
+    <div class="small dim" id="touchHint" style="margin-top:6px">Touch is off: the picture only shows the game.</div>
+    <div class="row"><div class="grow small dim" id="picInfo">Picture</div>
+      <button id="ovBtn" style="padding:8px 10px">Overlay</button>
+      </div>
+  </div>
+
+  <div class="card" id="battle">
+    <h2>Battle</h2>
+    <div class="row"><div class="grow" id="clock"></div><div id="elixir"></div></div>
+    <div class="row"><div class="hand" id="hand"></div></div>
+    <div class="row small dim" id="plan"></div>
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="row"><div class="grow">Auto rematch</div><button id="rematchBtn"></button></div>
+    <div id="limitRow">
+      <div class="row"><div class="grow">Rematch for</div><div id="limitTxt" class="dim"></div></div>
+      <input id="limit" type="range" min="0" max="12" step="0.0833333">
+    </div>
+    <div class="row"><div class="grow">Friendly battle</div><button id="friendlyBtn"></button></div>
+    <div class="row"><div class="grow">Dry run (plays nothing)</div><button id="dryBtn"></button></div>
+    <div class="row"><select id="model"></select></div>
+    <div id="more"></div>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-ZC': '1' }, body: JSON.stringify(body) });
+  return r;
+};
+let logSeq = 0, st = null, misses = 0, picOn = false, touchOn = false, limitTouched = 0;
+
+function showApp() { $('app').classList.remove('hide'); }
+
+function limitText(h) {
+  if (h <= 0) return 'no limit';
+  const m = Math.ceil(h * 60 - 1e-6);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+}
+function setBtn(el, on, yes = 'On', no = 'Off') { el.textContent = on ? yes : no; el.classList.toggle('on', !!on); }
+
+function render(s) {
+  st = s;
+  const p = s.pills || {}, names = { crmem: 'Game reader', battle: 'Battle', sim: 'Model', hud: 'Hand' };
+  $('pills').innerHTML = Object.keys(names).map(k => `<span class="pill ${p[k] ? 'ok' : 'no'}">${names[k]}</span>`).join('');
+  const pl = s.placer || {};
+  $('status').textContent = [pl.state, pl.detail].filter(Boolean).join(': ') + (s.sim_note ? ' | ' + s.sim_note : '');
+  setBtn($('armBtn'), pl.enabled, 'Playing', 'Paused');
+  const t = s.telemetry || {};
+  $('battle').classList.toggle('hide', !t.has_battle);
+  if (t.has_battle) {
+    const sec = Math.floor((t.ms || 0) / 1000);
+    $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    $('elixir').textContent = `${(t.elixir || 0).toFixed(1)} elixir`;
+    $('hand').innerHTML = (t.hand || []).map(c => `<span>${esc(c)}</span>`).join('') + (t.next && t.next !== '-' ? `<span class="next">next ${esc(t.next)}</span>` : '');
+    $('plan').textContent = t.plan_text || '';
+  }
+  const c = s.settings || {};
+  setBtn($('rematchBtn'), c.auto_rematch);
+  setBtn($('friendlyBtn'), c.friendly_battle);
+  setBtn($('dryBtn'), c.dry_run);
+  $('limitRow').classList.toggle('hide', !c.auto_rematch);
+  if (Date.now() - limitTouched > 1500) { $('limit').value = c.rematch_limit_h || 0; $('limitTxt').textContent = limitText(c.rematch_limit_h || 0); }
+  fillMore(c);
+  const sel = $('model');
+  if (document.activeElement !== sel) {
+    const opts = (s.models || []).filter(m => m.ok).map(m => `<option value="${esc(m.key)}">${esc(m.name)}</option>`).join('');
+    if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+    sel.value = c.model;
+  }
+  if (s.logs && s.logs.length) {
+    const log = $('log'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+    log.textContent = (log.textContent + s.logs.join('\n') + '\n').split('\n').slice(-160).join('\n');
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  if (s.log_seq) logSeq = s.log_seq;
+  const pic = s.pic || {};
+  $('picInfo').textContent = !picOn ? 'Picture' : pic.error ? pic.error
+    : `${pic.fps} pictures/s, ${pic.kbps} KB/s` + (pic.source === 'adb' ? ' (emulator minimised: slow)' : '');
+}
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+async function poll() {
+  try {
+    const r = await api('/state?since=' + logSeq);
+    if (r.ok) { render(await r.json()); misses = 0; showApp(); }
+    else misses++;
+  } catch (e) { if (e.message !== 'sign in') misses++; else return; }
+  $('lost').classList.toggle('hide', misses < 4);
+  setTimeout(poll, document.hidden ? 3000 : 700);
+}
+
+const set = patch => api('/set', { patch }).catch(() => {});
+
+const MORE = [
+  ['Auto place', [
+    { k: 'method', label: 'How a card is placed', choice: [['click', 'Click + click'], ['drag', 'Drag']] },
+    { k: 'tap_gap_ms', label: 'Click gap', min: 5, max: 260, step: 5, unit: ' ms' },
+    { k: 'tap_gap_jitter_ms', label: 'Random extra', min: 0, max: 200, step: 5, unit: ' ms' },
+    { k: 'drag_ms', label: 'Drag time', min: 70, max: 340, step: 10, unit: ' ms' },
+    { k: 'cooldown_s', label: 'Deploy lock', min: 1.8, max: 4.5, step: 0.1, unit: ' s', dec: 1 },
+    { k: 'settle_s', label: 'Settle', min: 0.1, max: 1, step: 0.05, unit: ' s', dec: 2 },
+    { k: 'ahead_troops_s', label: 'Look-ahead, troops', min: 0, max: 2.5, step: 0.1, unit: ' s', dec: 1 },
+    { k: 'ahead_spells_s', label: 'Look-ahead, spells', min: 0, max: 2.5, step: 0.1, unit: ' s', dec: 1 },
+    { k: 'decisions_per_s', label: 'Decisions per second', rate: true },
+  ]],
+  ['Card taps', [
+    { k: 'idle_taps_per_min', label: 'How often (0 = off)', min: 0, max: 30, step: 1, unit: ' a minute' },
+    { k: 'tap_burst_max', label: 'Most taps in a row', min: 1, max: 5, step: 1, unit: '' },
+    { k: 'tap_gap_min_ms', label: 'Shortest gap', min: 30, max: 400, step: 10, unit: ' ms' },
+    { k: 'tap_gap_max_ms', label: 'Longest gap', min: 30, max: 400, step: 10, unit: ' ms' },
+  ]],
+  ['Emotes', [
+    { k: 'emotes_per_min', label: 'Random emotes', min: 0, max: 6, step: 0.5, unit: ' a minute', dec: 1 },
+    { k: 'emote_gl', label: 'Good luck at the start', toggle: true },
+    { k: 'emote_gg', label: 'Good game at the end', toggle: true },
+    { k: 'emote_quiet_losing', label: 'No random emotes while behind', toggle: true },
+  ]],
+];
+const touched = {};
+const shown = (d, v) => (+v).toFixed(d.dec || 0) + (d.unit || '');
+function buildMore() {
+  $('more').innerHTML = MORE.map(([title, items], i) => `<details id="sec${i}"><summary>${title}</summary>` + items.map(d =>
+    d.toggle ? `<div class="row"><div class="grow">${d.label}</div><button data-toggle="${d.k}"></button></div>`
+    : d.rate ? `<div class="row"><div class="grow">${d.label}</div><div class="seg"><button data-rate="2">2</button><button data-rate="4">4</button></div></div>`
+    : d.choice ? `<div class="row"><div class="grow">${d.label}</div></div><div class="seg" style="margin-top:6px">` + d.choice.map(([v, n]) => `<button data-choice="${d.k}" data-v="${v}">${n}</button>`).join('') + `</div>`
+    : `<div class="row"><div class="grow">${d.label}</div><div class="dim" id="t_${d.k}"></div></div><input type="range" id="r_${d.k}" min="${d.min}" max="${d.max}" step="${d.step}">`
+  ).join('') + `</details>`).join('');
+  MORE.forEach(([, items], i) => {
+    const sec = $('sec' + i);
+    sec.open = localStorage.getItem('zcsec' + i) === '1';
+    sec.ontoggle = () => localStorage.setItem('zcsec' + i, sec.open ? '1' : '0');
+    items.forEach(d => {
+      const r = $('r_' + d.k);
+      if (!r) return;
+      r.oninput = () => { touched[d.k] = Date.now(); $('t_' + d.k).textContent = shown(d, r.value); };
+      r.onchange = () => { touched[d.k] = Date.now(); set({ [d.k]: +r.value }); };
+    });
+  });
+  $('more').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || !st) return;
+    if (b.dataset.toggle) set({ [b.dataset.toggle]: !st.settings[b.dataset.toggle] });
+    else if (b.dataset.choice) set({ [b.dataset.choice]: b.dataset.v });
+    else if (b.dataset.rate && +b.dataset.rate !== +st.settings.decisions_per_s) act('toggle_rate');
+  };
+}
+function fillMore(c) {
+  MORE.forEach(([, items]) => items.forEach(d => {
+    if (d.toggle) document.querySelectorAll(`[data-toggle="${d.k}"]`).forEach(b => setBtn(b, c[d.k]));
+    else if (d.rate) document.querySelectorAll('[data-rate]').forEach(b => b.classList.toggle('on', +b.dataset.rate === +c[d.k]));
+    else if (d.choice) document.querySelectorAll(`[data-choice="${d.k}"]`).forEach(b => b.classList.toggle('on', b.dataset.v === c[d.k]));
+    else if (c[d.k] !== undefined && Date.now() - (touched[d.k] || 0) > 1500) { $('r_' + d.k).value = c[d.k]; $('t_' + d.k).textContent = shown(d, c[d.k]); }
+  }));
+}
+buildMore();
+const act = (action, more = {}) => api('/action', { action, ...more }).catch(() => {});
+$('armBtn').onclick = () => act('toggle_arm');
+$('rematchBtn').onclick = () => set({ auto_rematch: !(st && st.settings.auto_rematch) });
+$('friendlyBtn').onclick = () => set({ friendly_battle: !(st && st.settings.friendly_battle) });
+$('dryBtn').onclick = () => set({ dry_run: !(st && st.settings.dry_run) });
+$('model').onchange = e => { act('set_model', { name: e.target.value }); e.target.blur(); };
+$('limit').oninput = e => { limitTouched = Date.now(); $('limitTxt').textContent = limitText(+e.target.value); };
+$('limit').onchange = e => { limitTouched = Date.now(); set({ rematch_limit_h: Math.round(+e.target.value * 12) / 12 }); };
+$('backBtn').onclick = () => api('/key', { key: 'back' }).catch(() => {});
+$('restartBtn').onclick = () => { if (confirm('Close the game and start it again?')) api('/game', { do: 'restart' }).catch(() => {}); };
+
+let ovOn = localStorage.getItem('zcov') === '1';
+function overlayBtn() { $('ovBtn').classList.toggle('on', ovOn); }
+$('ovBtn').onclick = () => { ovOn = !ovOn; localStorage.setItem('zcov', ovOn ? '1' : '0'); overlayBtn(); stream(); };
+overlayBtn();
+function stream() {
+  const img = $('screen');
+  if (picOn && !document.hidden) img.src = '/stream?ov=' + (ovOn ? 1 : 0) + '&t=' + Date.now();
+  else img.removeAttribute('src');
+}
+$('screen').onload = () => $('screenNote').classList.add('hide');
+$('screen').onerror = () => { if (picOn && !document.hidden) setTimeout(stream, 1500); };
+function picture(on) {
+  picOn = on;
+  setBtn($('picBtn'), on, 'Picture', 'Picture');
+  $('screenNote').textContent = on ? 'Loading...' : 'Picture is off';
+  $('screenNote').classList.remove('hide');
+  if (!on) touch(false);
+  stream();
+}
+function touch(on) {
+  touchOn = on && picOn;
+  setBtn($('touchBtn'), touchOn, 'Touch', 'Touch');
+  $('screenWrap').classList.toggle('touch', touchOn);
+  $('touchHint').textContent = touchOn ? 'Touch is on: taps and swipes on the picture go to the game.' : 'Touch is off: the picture only shows the game.';
+}
+$('picBtn').onclick = () => picture(!picOn);
+$('touchBtn').onclick = () => touch(!touchOn);
+document.addEventListener('visibilitychange', stream);
+
+let down = null;
+const wrap = $('screenWrap');
+const frac = e => { const r = $('screen').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+function dot(e) { const r = wrap.getBoundingClientRect(), d = document.createElement('div'); d.className = 'dot'; d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px'; wrap.appendChild(d); setTimeout(() => d.remove(), 550); }
+wrap.addEventListener('pointerdown', e => { if (!touchOn) return; e.preventDefault(); wrap.setPointerCapture(e.pointerId); down = { p: frac(e), t: performance.now() }; });
+wrap.addEventListener('pointerup', e => {
+  if (!touchOn || !down) return;
+  const [x, y] = frac(e), [x0, y0] = down.p, ms = performance.now() - down.t;
+  down = null;
+  dot(e);
+  if (Math.hypot(x - x0, y - y0) > 0.04) api('/swipe', { x1: x0, y1: y0, x2: x, y2: y, ms: Math.round(ms) }).catch(() => {});
+  else api('/tap', { x, y }).catch(() => {});
+});
+wrap.addEventListener('pointercancel', () => { down = null; });
+
+picture(false);
+poll();
+</script>
+</body>
+</html>

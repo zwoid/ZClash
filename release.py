@@ -93,7 +93,7 @@ def build_app(cfg: dict, version: str, base_url: str | None, skip_cargo: bool) -
     if stage.exists():
         shutil.rmtree(stage)
     (stage / "tools").mkdir(parents=True)
-    for p in sorted((ROOT / "tools").glob("*.py")):
+    for p in sorted([*(ROOT / "tools").glob("*.py"), *(ROOT / "tools").glob("*.html")]):
         if "_before_" in p.name:
             continue
         shutil.copy2(p, stage / "tools" / p.name)

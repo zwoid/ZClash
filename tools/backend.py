@@ -409,6 +409,8 @@ class Backend:
                 self.placer.stop_recording()
             else:
                 self.placer.start_recording()
+        elif action in ("toggle_remote", "remote_set"):
+            self._phone_action(action, data)
         elif action == "mark_rematch":
             self.log("[rematch] put the pointer on the game's rematch button: marking in 3 seconds...")
 
@@ -589,6 +591,7 @@ class Backend:
             "placer": ps,
             "sim_note": sim_note,
             "rematch_marked": bool(self.placer.rematch_spot),
+            "remote": self._phone_state(),
             "emote_button_marked": bool(self.placer.emote.get("button")),
             "emotes_marked": len(self.placer.emote.get("emotes") or []),
             "logs_on": bool(paths.LOGS_ON),
@@ -605,6 +608,65 @@ class Backend:
             "logs": new_logs,
             "log_seq": log_seq,
         }
+
+    def _phone_conf(self):
+        import remote as phone
+        r = getattr(self, "_remote", None)
+        if r is not None:
+            return r.conf
+        if getattr(self, "_phone_cache", None) is None:
+            self._phone_cache = phone.load_conf()
+        return self._phone_cache
+
+    def _phone_state(self):
+        try:
+            c = self._phone_conf()
+        except Exception:
+            return {"on": False, "urls": []}
+        r = getattr(self, "_remote", None)
+        on = bool(r and c.get("on") and not r.stop.is_set())
+        out = {k: c.get(k) for k in ("size", "quality", "fps", "port")}
+        out.update(on=on, urls=r.urls() if on else [])
+        now = time.monotonic()
+        if now - getattr(self, "_phone_win_at", 0.0) > 2.0:
+            try:
+                import remote as phone
+                self._phone_win = phone.window_side()
+            except Exception:
+                self._phone_win = None
+            self._phone_win_at = now
+        out["window"] = self._phone_win
+        return out
+
+    def _phone_restart(self, conf):
+        import remote as phone
+        old = getattr(self, "_remote", None)
+        if old:
+            old.close()
+        self._remote, self._phone_cache = None, dict(conf)
+        if conf.get("on"):
+            self._remote = phone.Remote(self)
+            self._remote.start()
+
+    def _phone_action(self, action, data):
+        import remote as phone
+        conf = dict(self._phone_conf())
+        if action == "toggle_remote":
+            conf["on"] = not conf.get("on")
+            phone.save_conf(conf)
+            self._phone_restart(conf)
+            self.log("[remote] phone page ON" if conf["on"] else "[remote] phone page OFF")
+        elif action == "remote_set":
+            key, value = data.get("key"), data.get("value")
+            if key in phone.PICTURE_LIMITS:
+                lo, hi = phone.PICTURE_LIMITS[key]
+                conf[key] = int(min(max(float(value), lo), hi))
+                phone.save_conf(conf)
+                r = getattr(self, "_remote", None)
+                if r is not None:
+                    r.conf[key] = conf[key]
+                self._phone_cache = None if r is not None else conf
+                phone.apply_picture(conf)
 
     def request_shutdown(self):
         self._stop.set()
@@ -638,6 +700,13 @@ class Backend:
     def run(self, auto_overlay=True):
         threading.Thread(target=self._stdin_loop, daemon=True).start()
         threading.Thread(target=self._push_loop, daemon=True).start()
+        if not self.replay:
+            try:
+                import remote
+                self._remote = remote.Remote(self)
+                self._remote.start()
+            except Exception as e:
+                self.log(f"[remote] phone page not started: {e}")
 
         root = tk.Tk()
         root.withdraw()
